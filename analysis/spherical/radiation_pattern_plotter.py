@@ -58,7 +58,7 @@ class RadiationPatternPlotter:
         labels: list[str] | None,
         title: str,
     ) -> None:
-        """Plots the realized gain of both slices in Cartesian and polar axes.
+        """Plots the realized gain of each slice in Cartesian and polar axes.
 
         Args:
             coefficients: Transmitting coefficients for each frequency.
@@ -87,25 +87,20 @@ class RadiationPatternPlotter:
             np.max(copolarized_gains)
             for copolarized_gains, _ in gains.values())
 
-        fig, axes = plt.subplots(1, 2, figsize=(12, 6))
-        for ax, pattern_slice in zip(axes, RadiationPatternSlice):
+        for pattern_slice in RadiationPatternSlice:
             copolarized_gains, cross_polarized_gains = gains[pattern_slice]
+            fig, ax = plt.subplots(figsize=(6, 6))
             self._plot_gains(ax, positions, copolarized_gains,
                              cross_polarized_gains, labels)
             ax.set_xlabel(f"{pattern_slice.capitalize()} [deg]")
             ax.set_ylabel("Realized Gain [dBi]")
-            ax.set_title(pattern_slice.capitalize())
+            ax.set_title(f"{title}: {pattern_slice.capitalize()} Cut")
             ax.legend()
-        fig.suptitle(title)
 
-        fig, axes = plt.subplots(
-            1,
-            2,
-            figsize=(12, 6),
-            subplot_kw={"projection": "polar"},
-        )
-        for ax, pattern_slice in zip(axes, RadiationPatternSlice):
-            copolarized_gains, cross_polarized_gains = gains[pattern_slice]
+            fig, ax = plt.subplots(
+                figsize=(6, 6),
+                subplot_kw={"projection": "polar"},
+            )
             if pattern_slice == RadiationPatternSlice.AZIMUTH:
                 ax.set_theta_zero_location("N")
                 ax.set_theta_direction(-1)
@@ -114,9 +109,9 @@ class RadiationPatternPlotter:
             ax.set_rlim(peak_gain - self.DYNAMIC_RANGE, peak_gain + 5)
             ax.set_thetamin(-180)
             ax.set_thetamax(180)
-            ax.set_title(f"{pattern_slice.capitalize()} Realized Gain [dBi]")
+            ax.set_title(f"{title}: {pattern_slice.capitalize()} Realized "
+                         "Gain [dBi]")
             ax.legend()
-        fig.suptitle(title)
         plt.show()
 
     def _gains(

@@ -31,7 +31,8 @@ class MeasurementFlags:
             "CSV files from the Keysight OTA Chamber Control software with "
             "Azimuth, Roll, DutPhi, DutTheta, Power, and Phase columns at one "
             "frequency, one for each probe angle.")
-        flags.DEFINE_string("data_prefix", "antenna_sweep", "Data file prefix.")
+        flags.DEFINE_string("data_prefix", "catr_spherical",
+                            "Data file prefix.")
         flags.DEFINE_string(
             "vna_calibration", None,
             "Optional FieldFox state file (.sta) whose user calibration is "

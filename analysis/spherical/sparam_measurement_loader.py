@@ -15,7 +15,8 @@ class SParamMeasurementLoader(MeasurementLoader):
     """Loads the S2P files of a spherical near-field measurement.
 
     Each probe polarization is stored in its own directory, and the S2P files
-    are named {data_prefix}_yaw{yaw}deg_roll{roll}deg.s2p. The yaw may be
+    are named {data_prefix}_azimuth_{azimuth}deg_roll_{roll}deg.s2p as written
+    by catr_spherical_main, where the azimuth is the yaw. The yaw may be
     negative. Samples beyond the measured yaws, e.g., behind the test antenna if
     the yaw is only swept over +/-90 degrees, are set to zero.
 
@@ -79,8 +80,8 @@ class SParamMeasurementLoader(MeasurementLoader):
             ValueError: If the S2P files are missing or do not form a grid.
         """
         pattern = re.compile(rf"{re.escape(self.data_prefix)}"
-                             r"_yaw(-?\d+(?:\.\d+)?)deg"
-                             r"_roll(-?\d+(?:\.\d+)?)deg\.s2p")
+                             r"_azimuth_(-?\d+(?:\.\d+)?)deg"
+                             r"_roll_(-?\d+(?:\.\d+)?)deg\.s2p")
         data_paths: dict[tuple[float, float], Path] = {}
         for data_path in Path(data_source).iterdir():
             match = pattern.fullmatch(data_path.name)
