@@ -23,7 +23,7 @@ class CatrInterface:
     MOVE_TIMEOUT = 300
 
     # Interval in seconds between polls of the status register.
-    POLL_INTERVAL = 0.25
+    POLL_INTERVAL = 0.01
 
     # Bit of STATus:OPERation:CONDition? that is set while the positioner moves.
     MOVING_BITMASK = 4

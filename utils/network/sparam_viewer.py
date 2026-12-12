@@ -14,6 +14,10 @@ class SParamViewer:
         """Frequency axis in Hz."""
         return self.network.f
 
+    def s_matrix(self) -> np.ndarray:
+        """S-parameter matrix with shape (num_frequencies, N, N)."""
+        return self.network.s
+
     def s(self, i: int, j: int) -> np.ndarray:
         """Sij parameters."""
         return self.network.s[:, self._port_to_index(i), self._port_to_index(j)]

@@ -24,6 +24,8 @@ class SParamMeasurementLoader(MeasurementLoader):
         data_prefix: Data file prefix.
     """
 
+    NUM_PORTS = 2
+
     def __init__(
         self,
         data_dirs: list[str],
@@ -44,8 +46,7 @@ class SParamMeasurementLoader(MeasurementLoader):
             probe_angles: Probe polarization angles from vertical in degrees,
                 one for each data directory.
             sparam: S-parameter indices (i, j) of the transmission coefficient.
-            calibration: Optional VNA calibration applied to the transmission
-                coefficient.
+            calibration: Optional VNA calibration applied to the S-parameters.
 
         Raises:
             ValueError: If the inputs do not describe a valid measurement.
@@ -65,7 +66,10 @@ class SParamMeasurementLoader(MeasurementLoader):
         data_source: str,
         frequencies: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Loads the raw transmission coefficient from one data directory.
+        """Loads the calibrated transmission coefficient from one data directory.
+
+        With a calibration, all four S-parameters are corrected with the 12-term
+        error model before the transmission coefficient is selected.
 
         Args:
             data_source: Data directory.
@@ -94,17 +98,24 @@ class SParamMeasurementLoader(MeasurementLoader):
         if len(data_paths) != len(yaws) * len(rolls):
             raise ValueError("The yaw and the roll must form a grid.")
 
-        transmission = np.zeros(
-            (len(frequencies), len(yaws), len(rolls)),
+        sparams = np.zeros(
+            (len(frequencies), len(yaws), len(rolls), self.NUM_PORTS,
+             self.NUM_PORTS),
             dtype=np.complex128,
         )
         for (yaw, roll), data_path in data_paths.items():
             sparam_data = SParamViewer(str(data_path))
             indices = np.abs(sparam_data.frequency()[:, np.newaxis] -
                              frequencies).argmin(axis=0)
-            transmission[
+            sparams[
                 :,
                 np.searchsorted(yaws, yaw),
                 np.searchsorted(rolls, roll),
-            ] = sparam_data.s(*self.sparam)[indices]
-        return transmission, yaws, rolls
+            ] = sparam_data.s_matrix()[indices]
+        if self.calibration is not None:
+            sparams = self.calibration.correct_two_port(
+                frequencies[:, np.newaxis, np.newaxis],
+                sparams,
+            )
+        receiver_port, source_port = self.sparam
+        return sparams[..., receiver_port - 1, source_port - 1], yaws, rolls

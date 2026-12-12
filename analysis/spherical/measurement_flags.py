@@ -36,7 +36,7 @@ class MeasurementFlags:
         flags.DEFINE_string(
             "vna_calibration", None,
             "Optional FieldFox state file (.sta) whose user calibration is "
-            "applied to the transmission coefficient.")
+            "applied to the measured S-parameters.")
         flags.DEFINE_multi_float(
             "probe_angles", [0, 90],
             "Probe polarization angles in degrees from the +y-axis (up), "

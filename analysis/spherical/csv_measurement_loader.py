@@ -57,7 +57,10 @@ class CsvMeasurementLoader(MeasurementLoader):
         data_source: str,
         frequencies: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Loads the raw transmission coefficient from one CSV file.
+        """Loads the calibrated transmission coefficient from one CSV file.
+
+        Only the crosstalk and the transmission tracking are corrected since the
+        CSV file has no reflection coefficients.
 
         Args:
             data_source: CSV file.
@@ -94,4 +97,5 @@ class CsvMeasurementLoader(MeasurementLoader):
             np.exp(1j * constants.deg2rad(df[phase_column].to_numpy())))
         if np.any(np.isnan(transmission)):
             raise ValueError("The yaw and the roll must form a grid.")
+        transmission = self._correct_transmission(frequencies, transmission)
         return transmission, yaws, rolls

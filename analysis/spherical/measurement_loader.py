@@ -19,8 +19,7 @@ class MeasurementLoader(ABC):
         distance: Measurement distance in meters.
         probe_angles: Probe polarization angles from vertical in degrees.
         sparam: S-parameter indices (i, j) of the transmission coefficient.
-        calibration: Optional VNA calibration applied to the transmission
-            coefficient.
+        calibration: Optional VNA calibration applied to the measurement.
     """
 
     def __init__(
@@ -41,8 +40,7 @@ class MeasurementLoader(ABC):
             probe_angles: Probe polarization angles from vertical in degrees,
                 one for each data source.
             sparam: S-parameter indices (i, j) of the transmission coefficient.
-            calibration: Optional VNA calibration applied to the transmission
-                coefficient.
+            calibration: Optional VNA calibration applied to the measurement.
 
         Raises:
             ValueError: If the inputs do not describe a valid measurement.
@@ -89,14 +87,6 @@ class MeasurementLoader(ABC):
         for data_source in self.data_sources:
             transmission, yaws, rolls = self._load_polarization(
                 data_source, frequencies)
-            if self.calibration is not None:
-                receiver_port, source_port = self.sparam
-                transmission = self.calibration.correct_coefficient(
-                    frequencies[:, np.newaxis, np.newaxis],
-                    transmission,
-                    source_port,
-                    receiver_port,
-                )
             w.append(
                 self._to_theta_phi_grid(
                     transmission,
@@ -135,7 +125,7 @@ class MeasurementLoader(ABC):
         data_source: str,
         frequencies: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Loads the raw transmission coefficient of one probe polarization.
+        """Loads the calibrated transmission coefficient of one polarization.
 
         Args:
             data_source: Data source of the probe polarization.
@@ -149,6 +139,32 @@ class MeasurementLoader(ABC):
         Raises:
             ValueError: If the data is not a valid measurement.
         """
+
+    def _correct_transmission(
+        self,
+        frequencies: np.ndarray,
+        transmission: np.ndarray,
+    ) -> np.ndarray:
+        """Corrects the transmission coefficient without the port mismatch.
+
+        Args:
+            frequencies: Frequencies in Hz.
+            transmission: Raw transmission coefficient with shape
+                (num_frequencies, num_yaws, num_rolls).
+
+        Returns:
+            The corrected transmission coefficient, or the raw one without a
+            calibration.
+        """
+        if self.calibration is None:
+            return transmission
+        receiver_port, source_port = self.sparam
+        return self.calibration.correct_coefficient(
+            frequencies[:, np.newaxis, np.newaxis],
+            transmission,
+            source_port,
+            receiver_port,
+        )
 
     def _to_theta_phi_grid(
         self,

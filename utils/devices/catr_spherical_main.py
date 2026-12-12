@@ -67,11 +67,11 @@ if __name__ == "__main__":
     flags.DEFINE_string("catr_visa_address",
                         "TCPIP0::127.0.0.1::hislip200::INSTR",
                         "VISA address of the OTA chamber control software.")
-    flags.DEFINE_float("azimuth_start", -90, "Azimuth start in degrees.")
-    flags.DEFINE_float("azimuth_stop", 90, "Azimuth stop in degrees.")
+    flags.DEFINE_float("azimuth_start", -110, "Azimuth start in degrees.")
+    flags.DEFINE_float("azimuth_stop", 110, "Azimuth stop in degrees.")
     flags.DEFINE_float(
         "azimuth_step",
-        1,
+        5,
         "Azimuth step in degrees.",
         lower_bound=0.0,
     )
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     flags.DEFINE_float("roll_stop", 180, "Roll stop in degrees.")
     flags.DEFINE_float(
         "roll_step",
-        1,
+        5,
         "Roll step in degrees.",
         lower_bound=0.0,
     )
