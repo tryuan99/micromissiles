@@ -8,6 +8,8 @@ from analysis.spherical.positioner_geometry import (PositionerGeometry,
                                                     RotationDirection)
 from analysis.spherical.radiation_pattern_plotter import (
     Polarization, RadiationPatternPlotter)
+from analysis.spherical.simulated_radiation_pattern import \
+    SimulatedRadiationPattern
 from analysis.spherical.sparam_measurement_loader import SParamMeasurementLoader
 from analysis.spherical.spherical_measurement import SphericalMeasurement
 from analysis.spherical.spherical_wave_coefficients import \
@@ -104,6 +106,9 @@ class MeasurementFlags:
             [polarization.value for polarization in Polarization],
             "Polarization of the test antenna.",
         )
+        flags.DEFINE_string(
+            "simulation_csv", None,
+            "Optional HFSS CSV file with the simulated total realized gain.")
         flags.mark_flags_as_required([
             "yaw_step",
             "roll_step",
@@ -179,4 +184,8 @@ class MeasurementFlags:
         Returns:
             The radiation pattern plotter.
         """
+        if FLAGS.simulation_csv:
+            simulation = SimulatedRadiationPattern(FLAGS.simulation_csv)
+            return RadiationPatternPlotter(Polarization(FLAGS.polarization),
+                                           simulation)
         return RadiationPatternPlotter(Polarization(FLAGS.polarization))

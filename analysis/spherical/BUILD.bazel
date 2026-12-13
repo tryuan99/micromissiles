@@ -51,6 +51,7 @@ py_library(
         ":measurement_loader",
         ":positioner_geometry",
         ":radiation_pattern_plotter",
+        ":simulated_radiation_pattern",
         ":sparam_measurement_loader",
         ":spherical_measurement",
         ":spherical_wave_coefficients",
@@ -116,6 +117,7 @@ py_library(
     name = "radiation_pattern_plotter",
     srcs = ["radiation_pattern_plotter.py"],
     deps = [
+        ":simulated_radiation_pattern",
         ":spherical_wave_coefficients",
         "//utils:constants",
         "//utils/visualization:color_maps",
@@ -128,6 +130,16 @@ py_library(
     name = "rotation_coefficients",
     srcs = ["rotation_coefficients.py"],
     deps = [requirement("numpy")],
+)
+
+py_library(
+    name = "simulated_radiation_pattern",
+    srcs = ["simulated_radiation_pattern.py"],
+    deps = [
+        "//utils:constants",
+        requirement("numpy"),
+        requirement("pandas"),
+    ],
 )
 
 py_library(
