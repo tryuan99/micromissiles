@@ -56,7 +56,7 @@ py_library(
         ":spherical_measurement",
         ":spherical_wave_coefficients",
         "//utils/devices:fieldfox_calibration",
-        "//utils/network:time_gate",
+        "//utils/network:time_domain",
         requirement("absl-py"),
     ],
 )
@@ -150,7 +150,7 @@ py_library(
         ":positioner_geometry",
         "//utils/devices:vna_calibration",
         "//utils/network:sparam_viewer",
-        "//utils/network:time_gate",
+        "//utils/network:time_domain",
         requirement("numpy"),
     ],
 )

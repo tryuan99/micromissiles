@@ -15,7 +15,7 @@ from analysis.spherical.spherical_measurement import SphericalMeasurement
 from analysis.spherical.spherical_wave_coefficients import \
     SphericalWaveCoefficients
 from utils.devices.fieldfox_calibration import FieldFoxCalibration
-from utils.network.time_gate import TimeGate
+from utils.network.time_domain import TimeDomain
 
 FLAGS = flags.FLAGS
 
@@ -147,7 +147,7 @@ class MeasurementFlags:
                 sparam,
                 calibration,
             )
-        time_gate = (TimeGate(
+        time_gate = (TimeDomain(
             FLAGS.time_gating_start,
             FLAGS.time_gating_stop,
         ) if FLAGS.time_gating_start is not None else None)

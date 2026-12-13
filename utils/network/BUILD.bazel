@@ -36,8 +36,23 @@ py_binary(
     ],
 )
 
+py_binary(
+    name = "s2p_time_domain_viewer_main",
+    srcs = ["s2p_time_domain_viewer_main.py"],
+    deps = [
+        ":sparam_viewer",
+        ":time_domain",
+        "//utils:constants",
+        "//utils/devices:fieldfox_calibration",
+        "//utils/visualization:mpl_config",
+        requirement("absl-py"),
+        requirement("matplotlib"),
+        requirement("numpy"),
+    ],
+)
+
 py_library(
-    name = "time_gate",
-    srcs = ["time_gate.py"],
+    name = "time_domain",
+    srcs = ["time_domain.py"],
     deps = [requirement("numpy")],
 )

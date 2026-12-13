@@ -9,7 +9,7 @@ from analysis.spherical.measurement_loader import MeasurementLoader
 from analysis.spherical.positioner_geometry import PositionerGeometry
 from utils.devices.vna_calibration import VnaCalibration
 from utils.network.sparam_viewer import SParamViewer
-from utils.network.time_gate import TimeGate
+from utils.network.time_domain import TimeDomain
 
 
 class SParamMeasurementLoader(MeasurementLoader):
@@ -36,7 +36,7 @@ class SParamMeasurementLoader(MeasurementLoader):
         probe_angles: list[float],
         sparam: tuple[int, int] = (2, 1),
         calibration: VnaCalibration | None = None,
-        time_gate: TimeGate | None = None,
+        time_gate: TimeDomain | None = None,
     ) -> None:
         """Initializes the loader.
 
@@ -134,6 +134,6 @@ class SParamMeasurementLoader(MeasurementLoader):
         receiver_port, source_port = self.sparam
         transmission = sparams[..., receiver_port - 1, source_port - 1]
         if self.time_gate is not None:
-            transmission = self.time_gate.apply(sweep_frequencies,
-                                                transmission)[indices]
+            transmission = self.time_gate.gate(sweep_frequencies,
+                                               transmission)[indices]
         return transmission, yaws, rolls
