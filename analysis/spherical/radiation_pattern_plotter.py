@@ -27,8 +27,8 @@ class RadiationPatternSlice(StrEnum):
 
 
 class RadiationPatternPlotter:
-    """Plots the copolarized and cross-polarized realized gain of both slices
-    and the 3D realized gain.
+    """Plots the copolarized and cross-polarized realized gain of both slices,
+    the total against the simulated realized gain and the 3D realized gain.
 
     The azimuth slice lies in the horizontal xz-plane with positive azimuth
     toward the -x-axis, i.e., to the right when looking from behind the antenna
@@ -40,8 +40,7 @@ class RadiationPatternPlotter:
         polarization: Polarization of the test antenna, i.e., the
             copolarization along the +y-axis if vertical and along the +x-axis
             if horizontal.
-        simulation: Optional simulated realized gain to plot with the total
-            realized gain.
+        simulation: Optional simulated realized gain.
     """
 
     # Number of plotted angles from -180 to 180 degrees.
@@ -54,6 +53,9 @@ class RadiationPatternPlotter:
     NUM_3D_THETAS = 91
     NUM_3D_PHIS = 181
 
+    # Line styles to use.
+    LINE_STYLES = ("-", "--")
+
     def __init__(
         self,
         polarization: Polarization,
@@ -63,8 +65,7 @@ class RadiationPatternPlotter:
 
         Args:
             polarization: Polarization of the test antenna.
-            simulation: Optional simulated realized gain to plot with the total
-                realized gain.
+            simulation: Optional simulated realized gain.
         """
         self.polarization = polarization
         self.simulation = simulation
@@ -77,7 +78,7 @@ class RadiationPatternPlotter:
         title: str,
     ) -> None:
         """Plots the realized gain of each slice in Cartesian and polar axes,
-        followed by the 3D realized gain at each frequency.
+        the total against the simulated realized gain, and the 3D realized gain.
 
         Args:
             coefficients: Transmitting coefficients for each frequency.
@@ -108,47 +109,42 @@ class RadiationPatternPlotter:
 
         for pattern_slice in RadiationPatternSlice:
             copolarized_gains, cross_polarized_gains = gains[pattern_slice]
-            simulated_gains = (self._simulated_gains(
-                frequencies,
-                constants.deg2rad(positions),
-                pattern_slice,
-            ) if self.simulation is not None else None)
-
-            fig, ax = plt.subplots(figsize=(6, 6))
-            self._plot_gains(
-                ax,
+            self._plot_cartesian_and_polar(
                 positions,
-                copolarized_gains,
-                cross_polarized_gains,
-                simulated_gains,
+                {
+                    "copolarized": copolarized_gains,
+                    "cross-polarized": cross_polarized_gains,
+                },
                 labels,
+                pattern_slice,
+                title,
+                peak_gain,
             )
-            ax.set_xlabel(f"{pattern_slice.capitalize()} [deg]")
-            ax.set_ylabel("Realized Gain [dBi]")
-            ax.set_title(f"{title}: {pattern_slice.capitalize()} Cut")
-            ax.legend()
-
-            fig, ax = plt.subplots(
-                figsize=(6, 6),
-                subplot_kw={"projection": "polar"},
-            )
-            if pattern_slice == RadiationPatternSlice.AZIMUTH:
-                ax.set_theta_zero_location("N")
-                ax.set_theta_direction(-1)
-            self._plot_gains(
-                ax,
-                constants.deg2rad(positions),
-                copolarized_gains,
-                cross_polarized_gains,
-                simulated_gains,
-                labels,
-            )
-            ax.set_rlim(peak_gain - self.DYNAMIC_RANGE, peak_gain + 5)
-            ax.set_thetamin(-180)
-            ax.set_thetamax(180)
-            ax.set_title(f"{title}: {pattern_slice.capitalize()} Realized "
-                         "Gain [dBi]")
-            ax.legend()
+            if self.simulation is not None:
+                theta, phi = self._slice_angles(
+                    constants.deg2rad(positions),
+                    pattern_slice,
+                )
+                total_gains = [
+                    constants.power2db(
+                        frequency_coefficients.realized_gain(theta, phi))
+                    for frequency_coefficients in coefficients
+                ]
+                simulated_gains = [
+                    self.simulation.realized_gain(frequency, theta, phi)
+                    for frequency in frequencies
+                ]
+                self._plot_cartesian_and_polar(
+                    positions,
+                    {
+                        "measured": total_gains,
+                        "simulated": simulated_gains,
+                    },
+                    labels,
+                    pattern_slice,
+                    f"{title} vs. Simulation",
+                    np.nanmax(total_gains + simulated_gains),
+                )
 
         for frequency_coefficients, label in zip(coefficients, labels):
             self._plot_3d(frequency_coefficients, peak_gain,
@@ -241,85 +237,75 @@ class RadiationPatternPlotter:
                 constants.power2db(np.abs(cross_polarized)**2))
         return copolarized_gains, cross_polarized_gains
 
-    def _simulated_gains(
+    def _plot_cartesian_and_polar(
         self,
-        frequencies: np.ndarray,
-        angles: np.ndarray,
+        positions: np.ndarray,
+        gains: dict[str, list[np.ndarray]],
+        labels: list[str],
         pattern_slice: RadiationPatternSlice,
-    ) -> list[np.ndarray]:
-        """Computes the simulated total realized gain of a slice.
+        title: str,
+        peak_gain: float,
+    ) -> None:
+        """Plots the realized gains of a slice in Cartesian and polar axes.
 
         Args:
-            frequencies: Frequencies in Hz.
-            angles: Angles of the slice in radians from -pi to pi.
+            positions: Angles of the slice in degrees.
+            gains: Realized gain in dBi for each frequency by curve name.
+            labels: Labels for each frequency.
             pattern_slice: Radiation pattern slice.
-
-        Returns:
-            The simulated total realized gain in dBi for each frequency.
+            title: Plot title.
+            peak_gain: Peak realized gain in dBi.
         """
-        theta, phi = self._slice_angles(angles, pattern_slice)
-        return [
-            self.simulation.realized_gain(frequency, theta, phi)
-            for frequency in frequencies
-        ]
+        fig, ax = plt.subplots(figsize=(6, 6))
+        self._plot_gains(ax, positions, gains, labels)
+        ax.set_xlabel(f"{pattern_slice.capitalize()} [deg]")
+        ax.set_ylabel("Realized Gain [dBi]")
+        ax.set_title(f"{title}: {pattern_slice.capitalize()} Cut")
+        ax.legend()
+
+        fig, ax = plt.subplots(
+            figsize=(6, 6),
+            subplot_kw={"projection": "polar"},
+        )
+        if pattern_slice == RadiationPatternSlice.AZIMUTH:
+            ax.set_theta_zero_location("N")
+            ax.set_theta_direction(-1)
+        self._plot_gains(ax, constants.deg2rad(positions), gains, labels)
+        ax.set_rlim(peak_gain - self.DYNAMIC_RANGE, peak_gain + 5)
+        ax.set_thetamin(-180)
+        ax.set_thetamax(180)
+        ax.set_title(f"{title}: {pattern_slice.capitalize()} Realized "
+                     "Gain [dBi]")
+        ax.legend()
 
     @staticmethod
     def _plot_gains(
         ax: plt.Axes,
         positions: np.ndarray,
-        copolarized_gains: list[np.ndarray],
-        cross_polarized_gains: list[np.ndarray],
-        simulated_gains: list[np.ndarray] | None,
+        gains: dict[str, list[np.ndarray]],
         labels: list[str],
     ) -> None:
         """Plots the realized gains on the given axes.
 
-        With a simulation, the reconstructed and the simulated total realized
-        gains are plotted too.
+        Each curve has its own line style. Each curve has its own color with one
+        frequency and each frequency has its own color otherwise.
 
         Args:
             ax: Axes to plot on.
             positions: Angles of the slice.
-            copolarized_gains: Copolarized realized gain in dBi for each
-                frequency.
-            cross_polarized_gains: Cross-polarized realized gain in dBi for each
-                frequency.
-            simulated_gains: Simulated total realized gain in dBi for each
-                frequency, or None without a simulation.
+            gains: Realized gain in dBi for each frequency by curve name.
             labels: Labels for each frequency.
         """
-        for frequency_index in range(len(copolarized_gains)):
-            color = f"C{frequency_index}"
-            label = labels[frequency_index]
-            ax.plot(
-                positions,
-                copolarized_gains[frequency_index],
-                color=color,
-                label=f"{label} (copolarized)",
-            )
-            ax.plot(
-                positions,
-                cross_polarized_gains[frequency_index],
-                color=color,
-                linestyle="--",
-                label=f"{label} (cross-polarized)",
-            )
-            ax.plot(
-                positions,
-                constants.power2db(
-                    constants.db2power(copolarized_gains[frequency_index]) +
-                    constants.db2power(cross_polarized_gains[frequency_index])),
-                color=color,
-                linestyle="-.",
-                label=f"{label} (total)",
-            )
-            if simulated_gains is not None:
+        for frequency_index, label in enumerate(labels):
+            for curve_index, (name, curve_gains) in enumerate(gains.items()):
+                color_index = (curve_index
+                               if len(labels) == 1 else frequency_index)
                 ax.plot(
                     positions,
-                    simulated_gains[frequency_index],
-                    color=color,
-                    linestyle=":",
-                    label=f"{label} (simulated total)",
+                    curve_gains[frequency_index],
+                    color=f"C{color_index}",
+                    linestyle=RadiationPatternPlotter.LINE_STYLES[curve_index],
+                    label=f"{label} ({name})",
                 )
 
     @staticmethod
