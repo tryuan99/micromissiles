@@ -9,19 +9,20 @@ from analysis.spherical.measurement_loader import MeasurementLoader
 from analysis.spherical.positioner_geometry import PositionerGeometry
 from utils.devices.vna_calibration import VnaCalibration
 from utils.network.sparam_viewer import SParamViewer
+from utils.network.time_gate import TimeGate
 
 
 class SParamMeasurementLoader(MeasurementLoader):
     """Loads the S2P files of a spherical near-field measurement.
 
     Each probe polarization is stored in its own directory, and the S2P files
-    are named {data_prefix}_azimuth_{azimuth}deg_roll_{roll}deg.s2p as written
-    by catr_spherical_main, where the azimuth is the yaw. The yaw may be
-    negative. Samples beyond the measured yaws, e.g., behind the test antenna if
-    the yaw is only swept over +/-90 degrees, are set to zero.
+    are named {data_prefix}_azimuth_{azimuth}deg_roll_{roll}deg.s2p. Samples
+    beyond the measured yaws, e.g., behind the test antenna if the yaw is only
+    swept over +-90 degrees, are set to zero.
 
     Attributes:
         data_prefix: Data file prefix.
+        time_gate: Optional time gate applied to the transmission coefficient.
     """
 
     NUM_PORTS = 2
@@ -35,6 +36,7 @@ class SParamMeasurementLoader(MeasurementLoader):
         probe_angles: list[float],
         sparam: tuple[int, int] = (2, 1),
         calibration: VnaCalibration | None = None,
+        time_gate: TimeGate | None = None,
     ) -> None:
         """Initializes the loader.
 
@@ -47,6 +49,8 @@ class SParamMeasurementLoader(MeasurementLoader):
                 one for each data directory.
             sparam: S-parameter indices (i, j) of the transmission coefficient.
             calibration: Optional VNA calibration applied to the S-parameters.
+            time_gate: Optional time gate applied to the transmission
+                coefficient.
 
         Raises:
             ValueError: If the inputs do not describe a valid measurement.
@@ -60,6 +64,7 @@ class SParamMeasurementLoader(MeasurementLoader):
             calibration,
         )
         self.data_prefix = data_prefix
+        self.time_gate = time_gate
 
     def _load_polarization(
         self,
@@ -69,7 +74,8 @@ class SParamMeasurementLoader(MeasurementLoader):
         """Loads the calibrated transmission coefficient from one data directory.
 
         With a calibration, all four S-parameters are corrected with the 12-term
-        error model before the transmission coefficient is selected.
+        error model before the transmission coefficient is selected. With a time
+        gate, the whole sweep is gated before the frequencies are selected.
 
         Args:
             data_source: Data directory.
@@ -81,7 +87,8 @@ class SParamMeasurementLoader(MeasurementLoader):
             ascending order, and the rolls in degrees in ascending order.
 
         Raises:
-            ValueError: If the S2P files are missing or do not form a grid.
+            ValueError: If the S2P files are missing, do not form a grid, or
+                have different frequencies.
         """
         pattern = re.compile(rf"{re.escape(self.data_prefix)}"
                              r"_azimuth_(-?\d+(?:\.\d+)?)deg"
@@ -98,24 +105,35 @@ class SParamMeasurementLoader(MeasurementLoader):
         if len(data_paths) != len(yaws) * len(rolls):
             raise ValueError("The yaw and the roll must form a grid.")
 
+        first_data_path = data_paths[yaws[0], rolls[0]]
+        sweep_frequencies = SParamViewer(str(first_data_path)).frequency()
+        indices = np.abs(sweep_frequencies[:, np.newaxis] -
+                         frequencies).argmin(axis=0)
+        loaded_indices = (np.arange(len(sweep_frequencies))
+                          if self.time_gate is not None else indices)
         sparams = np.zeros(
-            (len(frequencies), len(yaws), len(rolls), self.NUM_PORTS,
+            (len(loaded_indices), len(yaws), len(rolls), self.NUM_PORTS,
              self.NUM_PORTS),
             dtype=np.complex128,
         )
         for (yaw, roll), data_path in data_paths.items():
             sparam_data = SParamViewer(str(data_path))
-            indices = np.abs(sparam_data.frequency()[:, np.newaxis] -
-                             frequencies).argmin(axis=0)
+            if not np.array_equal(sparam_data.frequency(), sweep_frequencies):
+                raise ValueError("The S2P files must have the same "
+                                 "frequencies.")
             sparams[
                 :,
                 np.searchsorted(yaws, yaw),
                 np.searchsorted(rolls, roll),
-            ] = sparam_data.s_matrix()[indices]
+            ] = sparam_data.s_matrix()[loaded_indices]
         if self.calibration is not None:
             sparams = self.calibration.correct_two_port(
-                frequencies[:, np.newaxis, np.newaxis],
+                sweep_frequencies[loaded_indices, np.newaxis, np.newaxis],
                 sparams,
             )
         receiver_port, source_port = self.sparam
-        return sparams[..., receiver_port - 1, source_port - 1], yaws, rolls
+        transmission = sparams[..., receiver_port - 1, source_port - 1]
+        if self.time_gate is not None:
+            transmission = self.time_gate.apply(sweep_frequencies,
+                                                transmission)[indices]
+        return transmission, yaws, rolls

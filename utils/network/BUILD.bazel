@@ -35,3 +35,9 @@ py_binary(
         requirement("numpy"),
     ],
 )
+
+py_library(
+    name = "time_gate",
+    srcs = ["time_gate.py"],
+    deps = [requirement("numpy")],
+)

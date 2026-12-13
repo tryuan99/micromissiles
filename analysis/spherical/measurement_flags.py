@@ -13,6 +13,7 @@ from analysis.spherical.spherical_measurement import SphericalMeasurement
 from analysis.spherical.spherical_wave_coefficients import \
     SphericalWaveCoefficients
 from utils.devices.fieldfox_calibration import FieldFoxCalibration
+from utils.network.time_gate import TimeGate
 
 FLAGS = flags.FLAGS
 
@@ -37,6 +38,10 @@ class MeasurementFlags:
             "vna_calibration", None,
             "Optional FieldFox state file (.sta) whose user calibration is "
             "applied to the measured S-parameters.")
+        flags.DEFINE_float("time_gating_start", None,
+                           "Optional time gate start in seconds.")
+        flags.DEFINE_float("time_gating_stop", None,
+                           "Optional time gate stop in seconds.")
         flags.DEFINE_multi_float(
             "probe_angles", [0, 90],
             "Probe polarization angles in degrees from the +y-axis (up), "
@@ -137,6 +142,10 @@ class MeasurementFlags:
                 sparam,
                 calibration,
             )
+        time_gate = (TimeGate(
+            FLAGS.time_gating_start,
+            FLAGS.time_gating_stop,
+        ) if FLAGS.time_gating_start is not None else None)
         return SParamMeasurementLoader(
             FLAGS.data_dirs,
             FLAGS.data_prefix,
@@ -145,6 +154,7 @@ class MeasurementFlags:
             FLAGS.probe_angles,
             sparam,
             calibration,
+            time_gate,
         )
 
     @staticmethod
