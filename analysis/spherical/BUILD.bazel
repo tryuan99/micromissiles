@@ -118,6 +118,7 @@ py_library(
     deps = [
         ":spherical_wave_coefficients",
         "//utils:constants",
+        "//utils/visualization:color_maps",
         requirement("matplotlib"),
         requirement("numpy"),
     ],

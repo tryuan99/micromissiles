@@ -4,10 +4,12 @@ from enum import StrEnum
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import colors
 
 from analysis.spherical.spherical_wave_coefficients import \
     SphericalWaveCoefficients
 from utils import constants
+from utils.visualization.color_maps import COLOR_MAPS
 
 
 class Polarization(StrEnum):
@@ -23,7 +25,8 @@ class RadiationPatternSlice(StrEnum):
 
 
 class RadiationPatternPlotter:
-    """Plots the copolarized and cross-polarized realized gain of both slices.
+    """Plots the copolarized and cross-polarized realized gain of both slices
+    and the 3D realized gain.
 
     The azimuth slice lies in the horizontal xz-plane with positive azimuth
     toward the -x-axis, i.e., to the right when looking from behind the antenna
@@ -43,6 +46,10 @@ class RadiationPatternPlotter:
     # Plotted dynamic range in dB.
     DYNAMIC_RANGE = 50
 
+    # Number of angles to plot in the 3D radiation pattern.
+    NUM_3D_THETAS = 91
+    NUM_3D_PHIS = 181
+
     def __init__(self, polarization: Polarization) -> None:
         """Initializes the plotter.
 
@@ -58,7 +65,8 @@ class RadiationPatternPlotter:
         labels: list[str] | None,
         title: str,
     ) -> None:
-        """Plots the realized gain of each slice in Cartesian and polar axes.
+        """Plots the realized gain of each slice in Cartesian and polar axes,
+        followed by the 3D realized gain at each frequency.
 
         Args:
             coefficients: Transmitting coefficients for each frequency.
@@ -112,7 +120,69 @@ class RadiationPatternPlotter:
             ax.set_title(f"{title}: {pattern_slice.capitalize()} Realized "
                          "Gain [dBi]")
             ax.legend()
+
+        for frequency_coefficients, label in zip(coefficients, labels):
+            self._plot_3d(frequency_coefficients, peak_gain,
+                          f"{title}: 3D Realized Gain ({label})")
         plt.show()
+
+    def _plot_3d(
+        self,
+        coefficients: SphericalWaveCoefficients,
+        peak_gain: float,
+        title: str,
+    ) -> None:
+        """Plots the 3D realized gain at one frequency.
+
+        The radius is the realized gain above the bottom of the dynamic range.
+        The boresight points up, the +x-axis points to the right, and the
+        +y-axis points into the page.
+
+        Args:
+            coefficients: Transmitting coefficients.
+            peak_gain: Peak copolarized realized gain in dBi.
+            title: Plot title.
+        """
+        theta, phi = np.meshgrid(
+            np.linspace(0, np.pi, self.NUM_3D_THETAS),
+            np.linspace(0, 2 * np.pi, self.NUM_3D_PHIS),
+            indexing="ij",
+        )
+        gain = constants.power2db(
+            coefficients.realized_gain(theta.ravel(),
+                                       phi.ravel())).reshape(theta.shape)
+        min_gain = peak_gain - self.DYNAMIC_RANGE
+        radius = np.clip(gain - min_gain, 0, None)
+        x = radius * np.sin(theta) * np.cos(phi)
+        y = radius * np.sin(theta) * np.sin(phi)
+        z = radius * np.cos(theta)
+
+        norm = colors.Normalize(min_gain, peak_gain)
+        colormap = COLOR_MAPS["parula"]
+        fig, ax = plt.subplots(
+            figsize=(6, 6),
+            subplot_kw={"projection": "3d"},
+        )
+        ax.plot_surface(
+            x,
+            y,
+            z,
+            facecolors=colormap(norm(gain)),
+            rstride=1,
+            cstride=1,
+            shade=False,
+        )
+        ax.set_aspect("equal")
+        ax.set_xticklabels([])
+        ax.set_yticklabels([])
+        ax.set_zticklabels([])
+        ax.set_title(title)
+        ax.view_init(elev=30, azim=-50)
+        fig.colorbar(
+            plt.cm.ScalarMappable(norm=norm, cmap=colormap),
+            ax=ax,
+            label="Realized Gain [dBi]",
+        )
 
     def _gains(
         self,
