@@ -89,7 +89,6 @@ def main(argv):
         coefficients_per_frequency,
         frequencies,
         FLAGS.labels,
-        "Antenna Under Test",
     )
 
 

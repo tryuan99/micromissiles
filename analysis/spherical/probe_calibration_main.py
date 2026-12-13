@@ -71,7 +71,6 @@ def main(argv):
         [calibration.test_coefficients for calibration in calibrations],
         frequencies,
         FLAGS.labels,
-        "Probe Antenna",
     )
 
 

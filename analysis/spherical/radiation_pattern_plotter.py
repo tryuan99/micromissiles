@@ -53,9 +53,6 @@ class RadiationPatternPlotter:
     NUM_3D_THETAS = 91
     NUM_3D_PHIS = 181
 
-    # Line styles to use.
-    LINE_STYLES = ("-", "--")
-
     def __init__(
         self,
         polarization: Polarization,
@@ -75,7 +72,6 @@ class RadiationPatternPlotter:
         coefficients: list[SphericalWaveCoefficients],
         frequencies: np.ndarray,
         labels: list[str] | None,
-        title: str,
     ) -> None:
         """Plots the realized gain of each slice in Cartesian and polar axes,
         the total against the simulated realized gain, and the 3D realized gain.
@@ -85,7 +81,6 @@ class RadiationPatternPlotter:
             frequencies: Frequencies in Hz.
             labels: Labels for each frequency, or None to label each frequency
                 in GHz.
-            title: Plot title.
 
         Raises:
             ValueError: If there is not one label for each frequency.
@@ -117,7 +112,6 @@ class RadiationPatternPlotter:
                 },
                 labels,
                 pattern_slice,
-                title,
                 peak_gain,
             )
             if self.simulation is not None:
@@ -142,20 +136,17 @@ class RadiationPatternPlotter:
                     },
                     labels,
                     pattern_slice,
-                    f"{title} vs. Simulation",
                     np.nanmax(total_gains + simulated_gains),
                 )
 
-        for frequency_coefficients, label in zip(coefficients, labels):
-            self._plot_3d(frequency_coefficients, peak_gain,
-                          f"{title}: 3D Realized Gain ({label})")
+        for frequency_coefficients in coefficients:
+            self._plot_3d(frequency_coefficients, peak_gain)
         plt.show()
 
     def _plot_3d(
         self,
         coefficients: SphericalWaveCoefficients,
         peak_gain: float,
-        title: str,
     ) -> None:
         """Plots the 3D realized gain at one frequency.
 
@@ -166,7 +157,6 @@ class RadiationPatternPlotter:
         Args:
             coefficients: Transmitting coefficients.
             peak_gain: Peak copolarized realized gain in dBi.
-            title: Plot title.
         """
         theta, phi = np.meshgrid(
             np.linspace(0, np.pi, self.NUM_3D_THETAS),
@@ -201,7 +191,6 @@ class RadiationPatternPlotter:
         ax.set_xticklabels([])
         ax.set_yticklabels([])
         ax.set_zticklabels([])
-        ax.set_title(title)
         ax.view_init(elev=30, azim=-50)
         fig.colorbar(
             plt.cm.ScalarMappable(norm=norm, cmap=colormap),
@@ -243,7 +232,6 @@ class RadiationPatternPlotter:
         gains: dict[str, list[np.ndarray]],
         labels: list[str],
         pattern_slice: RadiationPatternSlice,
-        title: str,
         peak_gain: float,
     ) -> None:
         """Plots the realized gains of a slice in Cartesian and polar axes.
@@ -253,14 +241,12 @@ class RadiationPatternPlotter:
             gains: Realized gain in dBi for each frequency by curve name.
             labels: Labels for each frequency.
             pattern_slice: Radiation pattern slice.
-            title: Plot title.
             peak_gain: Peak realized gain in dBi.
         """
         fig, ax = plt.subplots(figsize=(6, 6))
         self._plot_gains(ax, positions, gains, labels)
         ax.set_xlabel(f"{pattern_slice.capitalize()} [deg]")
         ax.set_ylabel("Realized Gain [dBi]")
-        ax.set_title(f"{title}: {pattern_slice.capitalize()} Cut")
         ax.legend()
 
         fig, ax = plt.subplots(
@@ -274,8 +260,7 @@ class RadiationPatternPlotter:
         ax.set_rlim(peak_gain - self.DYNAMIC_RANGE, peak_gain + 5)
         ax.set_thetamin(-180)
         ax.set_thetamax(180)
-        ax.set_title(f"{title}: {pattern_slice.capitalize()} Realized "
-                     "Gain [dBi]")
+        ax.set_xlabel(f"{pattern_slice.capitalize()} [deg]")
         ax.legend()
 
     @staticmethod
@@ -304,7 +289,7 @@ class RadiationPatternPlotter:
                     positions,
                     curve_gains[frequency_index],
                     color=f"C{color_index}",
-                    linestyle=RadiationPatternPlotter.LINE_STYLES[curve_index],
+                    linestyle=("-", "--")[curve_index],
                     label=f"{label} ({name})",
                 )
 
