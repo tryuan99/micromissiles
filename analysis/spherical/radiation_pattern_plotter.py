@@ -91,8 +91,7 @@ class RadiationPatternPlotter:
         if len(labels) != len(coefficients):
             raise ValueError("One label is required for each frequency.")
 
-        for frequency_coefficients, label in zip(coefficients, labels):
-            self._plot_coefficient_powers(frequency_coefficients, label)
+        self._plot_coefficient_powers(coefficients, labels)
 
         positions = np.linspace(-180, 180, self.NUM_ANGLES)
         gains = {
@@ -150,26 +149,25 @@ class RadiationPatternPlotter:
 
     @staticmethod
     def _plot_coefficient_powers(
-        coefficients: SphericalWaveCoefficients,
-        label: str,
+        coefficients: list[SphericalWaveCoefficients],
+        labels: list[str],
     ) -> None:
-        """Plots the power of the coefficients of each degree n.
+        """Plots the power of the coefficients of each degree for each
+        frequency.
 
         Args:
-            coefficients: Transmission coefficients.
-            label: Label of the frequency.
+            coefficients: Transmission coefficients for each frequency.
+            labels: Labels for each frequency.
         """
-        power = constants.power2db(
-            np.sum(np.abs(coefficients.values[:, 1:])**2, axis=(0, 2)))
-        min_power = np.max(power) - RadiationPatternPlotter.DYNAMIC_RANGE
-
         fig, ax = plt.subplots(figsize=(6, 6))
-        ax.bar(
-            np.arange(1, coefficients.max_degree + 1),
-            np.clip(power - min_power, 0, None),
-            bottom=min_power,
-            label=label,
-        )
+        for frequency_coefficients, label in zip(coefficients, labels):
+            power = np.sum(np.abs(frequency_coefficients.values[:, 1:])**2,
+                           axis=(0, 2))
+            ax.plot(
+                np.arange(1, frequency_coefficients.max_degree + 1),
+                constants.power2db(power),
+                label=label,
+            )
         ax.set_xlabel(r"Degree $n$")
         ax.set_ylabel("Power [dB]")
         ax.legend()
