@@ -227,7 +227,7 @@ class SphericalWaveCoefficients:
 
         Returns:
             The receiving coefficients in the same coordinate system as the
-            transmitting coefficients.
+            transmission coefficients.
         """
         m = np.arange(-self.max_degree, self.max_degree + 1)
         return type(self)(self.values[:, :, ::-1] *

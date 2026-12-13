@@ -42,7 +42,7 @@ class TransmissionFormula:
         Args:
             max_degree: Maximum degree N of the test antenna.
             kA: Wavenumber times the measurement distance.
-            probe_coefficients: Probe transmitting coefficients in the probe's
+            probe_coefficients: Probe transmission coefficients in the probe's
                 own coordinate system.
         """
         self.max_degree = max_degree
@@ -63,7 +63,7 @@ class TransmissionFormula:
         """Evaluates the received signal.
 
         Args:
-            coefficients: Test antenna transmitting coefficients T_{smn}.
+            coefficients: Test antenna transmission coefficients T_{smn}.
             theta: Theta with shape (num_theta,).
             phi: Equispaced phi in radians from 0 up to 2pi with shape
                 (num_theta, num_phi).
@@ -94,7 +94,7 @@ class TransmissionFormula:
         self,
         measurement: SphericalMeasurement,
     ) -> SphericalWaveCoefficients:
-        """Solves for the test antenna transmitting coefficients.
+        """Solves for the test antenna transmission coefficients.
 
         The transmission formula is solved with the three-step procedure in
         Section 4.3: a solution in chi, a DFT in phi, and an integration in
@@ -104,7 +104,7 @@ class TransmissionFormula:
             measurement: Spherical near-field measurement.
 
         Returns:
-            The test antenna transmitting coefficients T_{smn}.
+            The test antenna transmission coefficients T_{smn}.
         """
         w_mu = self._solve_chi(measurement.w, measurement.chi)
         w_mu_m = self._solve_phi(w_mu, measurement.phi)
@@ -126,7 +126,7 @@ class TransmissionFormula:
 
         Args:
             measurement: Spherical near-field measurement.
-            coefficients: Test antenna transmitting coefficients T_{smn}.
+            coefficients: Test antenna transmission coefficients T_{smn}.
 
         Returns:
             ||w - w_model|| / ||w||, where w_model is the received signal

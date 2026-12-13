@@ -27,7 +27,7 @@ class ProbeResponseConstants:
         """Evaluates the probe response constants.
 
         Args:
-            probe_coefficients: Probe transmitting coefficients in the probe's
+            probe_coefficients: Probe transmission coefficients in the probe's
                 own coordinate system.
             kA: Wavenumber times the measurement distance.
             max_degree: Maximum degree N of the test antenna.
@@ -54,14 +54,14 @@ class ProbeResponseConstants:
     ) -> SphericalWaveCoefficients:
         """Computes the probe receiving coefficients R^p_{sigma mu nu}.
 
-        The probe transmitting coefficients are defined in the probe's own
+        The probe transmission coefficients are defined in the probe's own
         coordinate system with the boresight along the +z-axis. In the
         transmission formula, the primed probe coordinate system has its
         +z'-axis pointing away from the test antenna, so the probe is rotated
         by pi around its +y-axis before applying reciprocity.
 
         Args:
-            probe_coefficients: Probe transmitting coefficients in the probe's
+            probe_coefficients: Probe transmission coefficients in the probe's
                 own coordinate system.
 
         Returns:

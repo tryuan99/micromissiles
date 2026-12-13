@@ -73,11 +73,12 @@ class RadiationPatternPlotter:
         frequencies: np.ndarray,
         labels: list[str] | None,
     ) -> None:
-        """Plots the realized gain of each slice in Cartesian and polar axes,
-        the total against the simulated realized gain, and the 3D realized gain.
+        """Plots the power of each coefficient, the realized gain of each slice
+        in Cartesian and polar axes, the total against the simulated realized
+        gain, and the 3D realized gain.
 
         Args:
-            coefficients: Transmitting coefficients for each frequency.
+            coefficients: Transmission coefficients for each frequency.
             frequencies: Frequencies in Hz.
             labels: Labels for each frequency, or None to label each frequency
                 in GHz.
@@ -89,6 +90,10 @@ class RadiationPatternPlotter:
             labels = [f"{frequency / 1e9:g} GHz" for frequency in frequencies]
         if len(labels) != len(coefficients):
             raise ValueError("One label is required for each frequency.")
+
+        for frequency_coefficients, label in zip(coefficients, labels):
+            self._plot_coefficient_powers(frequency_coefficients, label)
+
         positions = np.linspace(-180, 180, self.NUM_ANGLES)
         gains = {
             pattern_slice:
@@ -143,88 +148,31 @@ class RadiationPatternPlotter:
             self._plot_3d(frequency_coefficients, peak_gain)
         plt.show()
 
-    def _plot_3d(
-        self,
+    @staticmethod
+    def _plot_coefficient_powers(
         coefficients: SphericalWaveCoefficients,
-        peak_gain: float,
+        label: str,
     ) -> None:
-        """Plots the 3D realized gain at one frequency.
-
-        The radius is the realized gain above the bottom of the dynamic range.
-        The boresight points up, the +x-axis points to the right, and the
-        +y-axis points into the page.
+        """Plots the power of the coefficients of each degree n.
 
         Args:
-            coefficients: Transmitting coefficients.
-            peak_gain: Peak copolarized realized gain in dBi.
+            coefficients: Transmission coefficients.
+            label: Label of the frequency.
         """
-        theta, phi = np.meshgrid(
-            np.linspace(0, np.pi, self.NUM_3D_THETAS),
-            np.linspace(0, 2 * np.pi, self.NUM_3D_PHIS),
-            indexing="ij",
-        )
-        gain = constants.power2db(
-            coefficients.realized_gain(theta.ravel(),
-                                       phi.ravel())).reshape(theta.shape)
-        min_gain = peak_gain - self.DYNAMIC_RANGE
-        radius = np.clip(gain - min_gain, 0, None)
-        x = radius * np.sin(theta) * np.cos(phi)
-        y = radius * np.sin(theta) * np.sin(phi)
-        z = radius * np.cos(theta)
+        power = constants.power2db(
+            np.sum(np.abs(coefficients.values[:, 1:])**2, axis=(0, 2)))
+        min_power = np.max(power) - RadiationPatternPlotter.DYNAMIC_RANGE
 
-        norm = colors.Normalize(min_gain, peak_gain)
-        colormap = COLOR_MAPS["parula"]
-        fig, ax = plt.subplots(
-            figsize=(6, 6),
-            subplot_kw={"projection": "3d"},
+        fig, ax = plt.subplots(figsize=(6, 6))
+        ax.bar(
+            np.arange(1, coefficients.max_degree + 1),
+            np.clip(power - min_power, 0, None),
+            bottom=min_power,
+            label=label,
         )
-        ax.plot_surface(
-            x,
-            y,
-            z,
-            facecolors=colormap(norm(gain)),
-            rstride=1,
-            cstride=1,
-            shade=False,
-        )
-        ax.set_aspect("equal")
-        ax.set_xticklabels([])
-        ax.set_yticklabels([])
-        ax.set_zticklabels([])
-        ax.view_init(elev=30, azim=-50)
-        fig.colorbar(
-            plt.cm.ScalarMappable(norm=norm, cmap=colormap),
-            ax=ax,
-            label="Realized Gain [dBi]",
-        )
-
-    def _gains(
-        self,
-        coefficients: list[SphericalWaveCoefficients],
-        angles: np.ndarray,
-        pattern_slice: RadiationPatternSlice,
-    ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-        """Computes the copolarized and cross-polarized gains of a slice.
-
-        Args:
-            coefficients: Transmitting coefficients for each frequency.
-            angles: Angles of the slice in radians from -pi to pi.
-            pattern_slice: Radiation pattern slice.
-
-        Returns:
-            A 2-tuple consisting of the copolarized and the cross-polarized
-            realized gain in dBi for each frequency.
-        """
-        theta, phi = self._slice_angles(angles, pattern_slice)
-        copolarized_gains = []
-        cross_polarized_gains = []
-        for frequency_coefficients in coefficients:
-            copolarized, cross_polarized = self._ludwig3_components(
-                frequency_coefficients, theta, phi)
-            copolarized_gains.append(constants.power2db(np.abs(copolarized)**2))
-            cross_polarized_gains.append(
-                constants.power2db(np.abs(cross_polarized)**2))
-        return copolarized_gains, cross_polarized_gains
+        ax.set_xlabel(r"Degree $n$")
+        ax.set_ylabel("Power [dB]")
+        ax.legend()
 
     def _plot_cartesian_and_polar(
         self,
@@ -282,16 +230,99 @@ class RadiationPatternPlotter:
             labels: Labels for each frequency.
         """
         for frequency_index, label in enumerate(labels):
-            for curve_index, (name, curve_gains) in enumerate(gains.items()):
-                color_index = (curve_index
+            for trace_index, (name, trace_gains) in enumerate(gains.items()):
+                color_index = (trace_index
                                if len(labels) == 1 else frequency_index)
                 ax.plot(
                     positions,
-                    curve_gains[frequency_index],
+                    trace_gains[frequency_index],
                     color=f"C{color_index}",
-                    linestyle=("-", "--")[curve_index],
+                    linestyle=("-", "--")[trace_index],
                     label=f"{label} ({name})",
                 )
+
+    def _plot_3d(
+        self,
+        coefficients: SphericalWaveCoefficients,
+        peak_gain: float,
+    ) -> None:
+        """Plots the 3D realized gain at one frequency.
+
+        The radius is the realized gain above the bottom of the dynamic range.
+        The boresight points up, the +x-axis points to the right, and the
+        +y-axis points into the page.
+
+        Args:
+            coefficients: Transmission coefficients.
+            peak_gain: Peak copolarized realized gain in dBi.
+        """
+        theta, phi = np.meshgrid(
+            np.linspace(0, np.pi, self.NUM_3D_THETAS),
+            np.linspace(0, 2 * np.pi, self.NUM_3D_PHIS),
+            indexing="ij",
+        )
+        gain = constants.power2db(
+            coefficients.realized_gain(theta.ravel(),
+                                       phi.ravel())).reshape(theta.shape)
+        min_gain = peak_gain - self.DYNAMIC_RANGE
+        radius = np.clip(gain - min_gain, 0, None)
+        x = radius * np.sin(theta) * np.cos(phi)
+        y = radius * np.sin(theta) * np.sin(phi)
+        z = radius * np.cos(theta)
+
+        norm = colors.Normalize(min_gain, peak_gain)
+        colormap = COLOR_MAPS["parula"]
+        fig, ax = plt.subplots(
+            figsize=(6, 6),
+            subplot_kw={"projection": "3d"},
+        )
+        ax.plot_surface(
+            x,
+            y,
+            z,
+            facecolors=colormap(norm(gain)),
+            rstride=1,
+            cstride=1,
+            shade=False,
+        )
+        ax.set_aspect("equal")
+        ax.set_xticklabels([])
+        ax.set_yticklabels([])
+        ax.set_zticklabels([])
+        ax.view_init(elev=30, azim=-50)
+        fig.colorbar(
+            plt.cm.ScalarMappable(norm=norm, cmap=colormap),
+            ax=ax,
+            label="Realized Gain [dBi]",
+        )
+
+    def _gains(
+        self,
+        coefficients: list[SphericalWaveCoefficients],
+        angles: np.ndarray,
+        pattern_slice: RadiationPatternSlice,
+    ) -> tuple[list[np.ndarray], list[np.ndarray]]:
+        """Computes the copolarized and cross-polarized gains of a slice.
+
+        Args:
+            coefficients: Transmission coefficients for each frequency.
+            angles: Angles of the slice in radians from -pi to pi.
+            pattern_slice: Radiation pattern slice.
+
+        Returns:
+            A 2-tuple consisting of the copolarized and the cross-polarized
+            realized gain in dBi for each frequency.
+        """
+        theta, phi = self._slice_angles(angles, pattern_slice)
+        copolarized_gains = []
+        cross_polarized_gains = []
+        for frequency_coefficients in coefficients:
+            copolarized, cross_polarized = self._ludwig3_components(
+                frequency_coefficients, theta, phi)
+            copolarized_gains.append(constants.power2db(np.abs(copolarized)**2))
+            cross_polarized_gains.append(
+                constants.power2db(np.abs(cross_polarized)**2))
+        return copolarized_gains, cross_polarized_gains
 
     @staticmethod
     def _slice_angles(
@@ -322,7 +353,7 @@ class RadiationPatternPlotter:
         """Decomposes the far field into copolarized and cross-polarized parts.
 
         Args:
-            coefficients: Transmitting coefficients.
+            coefficients: Transmission coefficients.
             theta: Theta in radians.
             phi: Phi in radians.
 
